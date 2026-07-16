@@ -1,0 +1,27 @@
+# Ignore datasets
+Fake News/Datasets/
+
+# Ignore models
+Fake News/models/
+
+# Ignore all CSV files
+*.csv
+
+# Ignore model files
+*.safetensors
+*.pth
+*.pt
+*.ckpt
+*.h5
+*.pkl
+
+# Python cache
+__pycache__/
+*.pyc
+
+# Virtual environment
+venv/
+.env
+
+# Database
+*.db

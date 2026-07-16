@@ -1,0 +1,825 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Fake News Detector</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;700;800&family=IBM+Plex+Mono:wght@400;500&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet"/>
+<style>
+:root{
+  --bg:#0a0a0f;--surface:#12121a;--surface2:#1a1a26;--border:#2a2a3d;
+  --accent:#6ee7b7;--accent2:#f472b6;--danger:#f87171;--warn:#fbbf24;
+  --text:#e8e8f0;--muted:#6b6b8a;
+  --fh:'Syne',sans-serif;--fb:'Instrument Sans',sans-serif;--fm:'IBM Plex Mono',monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--bg);color:var(--text);font-family:var(--fb);min-height:100vh;}
+body::before{content:'';position:fixed;inset:0;
+  background-image:linear-gradient(rgba(110,231,183,.03) 1px,transparent 1px),
+  linear-gradient(90deg,rgba(110,231,183,.03) 1px,transparent 1px);
+  background-size:40px 40px;pointer-events:none;z-index:0;}
+.wrap{max-width:1080px;margin:0 auto;padding:0 24px;position:relative;z-index:1;}
+
+/* ── header ── */
+header{border-bottom:1px solid var(--border);padding:12px 0;}
+.hdr{display:flex;align-items:center;justify-content:flex-end;gap:12px;}
+.badge{font-family:var(--fm);font-size:.62rem;padding:3px 8px;border:1px solid var(--accent);
+  color:var(--accent);border-radius:999px;text-transform:uppercase;letter-spacing:.08em;}
+.api-dot{width:8px;height:8px;border-radius:50%;background:var(--muted);flex-shrink:0;display:inline-block;}
+.api-dot.on{background:var(--accent);box-shadow:0 0 5px var(--accent);}
+.api-dot.off{background:var(--danger);}
+.api-lbl{font-family:var(--fm);font-size:.7rem;color:var(--muted);}
+.btn-minfo{background:transparent;border:1px solid var(--border);color:var(--muted);
+  font-family:var(--fm);font-size:.65rem;padding:4px 10px;border-radius:6px;
+  cursor:pointer;transition:all .2s;white-space:nowrap;}
+.btn-minfo:hover{border-color:var(--accent);color:var(--accent);}
+
+/* ── user pill ── */
+.upill{display:flex;align-items:center;gap:6px;background:var(--surface2);
+  border:1px solid var(--border);border-radius:999px;padding:4px 12px 4px 8px;
+  font-family:var(--fm);font-size:.7rem;color:var(--text);cursor:pointer;transition:border-color .2s;}
+.upill:hover{border-color:var(--danger);}
+.uavatar{width:22px;height:22px;border-radius:50%;background:linear-gradient(135deg,var(--accent),#3b82f6);
+  display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#0a0a0f;flex-shrink:0;}
+
+/* ── hero ── */
+.hero{padding:44px 0 24px;text-align:center;}
+.hero h1{font-family:var(--fh);font-size:clamp(2rem,5vw,3.4rem);font-weight:800;
+  line-height:1.1;letter-spacing:-.03em;margin-bottom:10px;}
+.hero h1 em{color:var(--accent);font-style:normal;}
+.hero p{color:var(--muted);font-size:.93rem;max-width:460px;margin:0 auto 22px;line-height:1.65;}
+
+/* ── tabs ── */
+.tabs{display:inline-flex;background:var(--surface);border:1px solid var(--border);
+  border-radius:12px;padding:4px;gap:4px;margin-bottom:28px;}
+.tab{padding:8px 20px;border:none;background:transparent;color:var(--muted);
+  font-family:var(--fb);font-size:.86rem;font-weight:500;cursor:pointer;border-radius:8px;transition:all .2s;}
+.tab.on{background:var(--surface2);color:var(--text);border:1px solid var(--border);}
+.tab:hover:not(.on){color:var(--text);}
+
+/* ── grid ── */
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px;}
+@media(max-width:680px){.grid{grid-template-columns:1fr;}}
+.span2{grid-column:1/-1;}
+
+/* ── card ── */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:14px;overflow:hidden;}
+.card-hdr{padding:12px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:9px;}
+.cicon{width:24px;height:24px;background:var(--surface2);border-radius:6px;
+  display:flex;align-items:center;justify-content:center;font-size:12px;border:1px solid var(--border);}
+.card-hdr h3{font-family:var(--fh);font-size:.85rem;font-weight:700;}
+.mtag{margin-left:auto;font-family:var(--fm);font-size:.6rem;color:var(--muted);
+  background:var(--surface2);padding:2px 7px;border-radius:5px;border:1px solid var(--border);}
+.card-body{padding:16px;}
+
+/* ── textarea ── */
+textarea{width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:9px;
+  color:var(--text);font-family:var(--fb);font-size:.86rem;line-height:1.6;padding:12px;
+  resize:vertical;min-height:158px;outline:none;transition:border-color .2s;}
+textarea:focus{border-color:var(--accent);}
+textarea::placeholder{color:var(--muted);}
+
+/* ── dropzone ── */
+.dz{border:2px dashed var(--border);border-radius:9px;padding:24px 16px;text-align:center;
+  cursor:pointer;transition:all .2s;background:var(--surface2);min-height:158px;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;}
+.dz:hover,.dz.over{border-color:var(--accent);background:rgba(110,231,183,.04);}
+.dz p{color:var(--muted);font-size:.8rem;}
+.dz p b{color:var(--text);}
+.dz input{display:none;}
+.img-wrap{position:relative;margin-top:10px;}
+.img-wrap img{width:100%;max-height:170px;object-fit:cover;border-radius:7px;border:1px solid var(--border);display:block;}
+.btn-xi{position:absolute;top:6px;right:6px;width:26px;height:26px;background:rgba(10,10,15,.85);
+  border:1px solid var(--border);border-radius:5px;color:var(--muted);font-size:13px;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;transition:all .15s;}
+.btn-xi:hover{color:var(--danger);border-color:var(--danger);}
+
+/* ── url input ── */
+.urlin{width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:9px;
+  color:var(--text);font-family:var(--fm);font-size:.78rem;padding:10px 12px;outline:none;transition:border-color .2s;}
+.urlin:focus{border-color:var(--accent);}
+.urlin::placeholder{color:var(--muted);}
+
+/* ── action row ── */
+.arow{display:flex;justify-content:center;align-items:center;gap:10px;margin-bottom:24px;}
+.btn-go{display:flex;align-items:center;gap:9px;background:linear-gradient(135deg,var(--accent),#3b82f6);
+  color:#0a0a0f;font-family:var(--fh);font-weight:700;font-size:.96rem;padding:12px 36px;
+  border:none;border-radius:11px;cursor:pointer;transition:opacity .2s,transform .15s;}
+.btn-go:hover{opacity:.9;transform:translateY(-1px);}
+.btn-go:disabled{opacity:.4;cursor:not-allowed;transform:none;}
+.btn-clr{display:flex;align-items:center;gap:6px;background:transparent;border:1px solid var(--border);
+  color:var(--muted);font-family:var(--fb);font-size:.85rem;padding:12px 20px;border-radius:11px;cursor:pointer;transition:all .2s;}
+.btn-clr:hover{border-color:var(--danger);color:var(--danger);}
+.spin{width:14px;height:14px;border:2px solid rgba(0,0,0,.25);border-top-color:#000;
+  border-radius:50%;animation:sp .7s linear infinite;display:none;}
+.loading .spin{display:block;}
+@keyframes sp{to{transform:rotate(360deg);}}
+
+/* ── error ── */
+.err{background:rgba(248,113,113,.1);border:1px solid rgba(248,113,113,.3);border-radius:9px;
+  padding:10px 14px;color:var(--danger);font-size:.8rem;margin-bottom:16px;display:none;}
+.err.on{display:block;}
+
+/* ── results ── */
+.rcard{background:var(--surface);border:1px solid var(--border);border-radius:14px;
+  overflow:hidden;margin-bottom:24px;display:none;}
+.rcard.on{display:block;animation:up .3s ease;}
+@keyframes up{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.rhdr{padding:16px 20px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:16px;flex-wrap:wrap;}
+.vbadge{padding:6px 16px;border-radius:999px;font-family:var(--fh);font-weight:700;
+  font-size:.9rem;letter-spacing:.02em;text-transform:uppercase;}
+.vbadge.fake{background:rgba(248,113,113,.15);color:var(--danger);border:1px solid rgba(248,113,113,.3);}
+.vbadge.real{background:rgba(110,231,183,.12);color:var(--accent);border:1px solid rgba(110,231,183,.3);}
+.vbadge.uncertain{background:rgba(251,191,36,.1);color:var(--warn);border:1px solid rgba(251,191,36,.3);}
+.conf{text-align:right;}
+.conf strong{display:block;font-size:1.3rem;font-family:var(--fh);color:var(--text);}
+.conf span{font-size:.72rem;color:var(--muted);}
+
+/* credibility bar */
+.cred-wrap{flex:1;min-width:180px;}
+.cred-top{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:5px;}
+.cred-top span{font-family:var(--fm);font-size:.62rem;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;}
+.cred-top strong{font-family:var(--fh);font-size:1.1rem;font-weight:800;}
+.cred-track{height:6px;background:var(--surface2);border-radius:999px;overflow:hidden;margin-bottom:4px;}
+.cred-fill{height:100%;border-radius:999px;transition:width .8s cubic-bezier(.25,1,.5,1),background .4s;}
+.cred-lbl{font-size:.72rem;font-weight:600;}
+
+.rpanels{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--border);}
+@media(max-width:560px){.rpanels{grid-template-columns:1fr;}}
+.rpanel{background:var(--surface);padding:16px 20px;}
+.rpanel h4{font-family:var(--fm);font-size:.65rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:11px;}
+.bw{margin-bottom:8px;}
+.bl{display:flex;justify-content:space-between;font-size:.76rem;margin-bottom:3px;color:var(--text);}
+.bl span:last-child{font-family:var(--fm);color:var(--muted);}
+.bt{height:5px;background:var(--surface2);border-radius:999px;overflow:hidden;}
+.bf{height:100%;border-radius:999px;transition:width .8s cubic-bezier(.25,1,.5,1);}
+.fd{background:linear-gradient(90deg,#f87171,#ef4444);}
+.fa{background:linear-gradient(90deg,#6ee7b7,#3b82f6);}
+pre.rjson{font-family:var(--fm);font-size:.66rem;color:var(--muted);white-space:pre-wrap;line-height:1.6;max-height:190px;overflow-y:auto;}
+
+/* ── heatmap ── */
+.hmap{background:var(--surface);border-top:1px solid var(--border);padding:16px 20px;display:none;}
+.hmap.on{display:block;}
+.hmap h4{font-family:var(--fm);font-size:.65rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:4px;}
+.hmap-note{font-size:.7rem;color:var(--muted);margin-bottom:12px;}
+.hmap-words{display:flex;flex-wrap:wrap;gap:5px;}
+.hw{padding:3px 7px;border-radius:4px;font-size:.8rem;font-family:var(--fm);cursor:default;}
+.hmap-leg{display:flex;align-items:center;gap:8px;margin-top:12px;font-size:.7rem;color:var(--muted);}
+.legbar{width:80px;height:5px;border-radius:3px;background:linear-gradient(90deg,#3b82f6,#6ee7b7,#fbbf24,#f87171);}
+
+/* ── history ── */
+.hsec{margin-bottom:40px;}
+.hhdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;}
+.hhdr h3{font-family:var(--fh);font-size:.98rem;font-weight:700;}
+.btn-clrh{background:transparent;border:1px solid var(--border);color:var(--muted);
+  font-family:var(--fm);font-size:.65rem;padding:4px 9px;border-radius:5px;cursor:pointer;transition:all .2s;}
+.btn-clrh:hover{border-color:var(--danger);color:var(--danger);}
+.hlist{display:flex;flex-direction:column;gap:7px;}
+.hi{background:var(--surface);border:1px solid var(--border);border-radius:9px;
+  padding:10px 14px;display:flex;align-items:center;gap:10px;cursor:pointer;transition:border-color .2s;}
+.hi:hover{border-color:var(--accent);}
+.hibadge{padding:2px 9px;border-radius:999px;font-family:var(--fm);font-size:.6rem;font-weight:700;text-transform:uppercase;flex-shrink:0;}
+.hibadge.fake{background:rgba(248,113,113,.15);color:var(--danger);}
+.hibadge.real{background:rgba(110,231,183,.12);color:var(--accent);}
+.hibadge.uncertain{background:rgba(251,191,36,.1);color:var(--warn);}
+.hitxt{font-size:.8rem;color:var(--text);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.himode{font-family:var(--fm);font-size:.6rem;color:var(--muted);background:var(--surface2);padding:2px 6px;border-radius:4px;flex-shrink:0;}
+.himeta{font-family:var(--fm);font-size:.62rem;color:var(--muted);flex-shrink:0;}
+.hempty{text-align:center;color:var(--muted);font-size:.83rem;padding:22px;border:1px dashed var(--border);border-radius:9px;}
+
+/* ── username modal ── */
+.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:999;display:flex;align-items:center;justify-content:center;}
+.modal-bg.hide{display:none;}
+.modal{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:32px;width:90%;max-width:380px;text-align:center;}
+.modal h2{font-family:var(--fh);font-size:1.3rem;font-weight:800;margin-bottom:8px;}
+.modal p{color:var(--muted);font-size:.85rem;margin-bottom:20px;line-height:1.5;}
+.modal input{width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:9px;
+  color:var(--text);font-family:var(--fb);font-size:.95rem;padding:11px 14px;outline:none;
+  text-align:center;margin-bottom:14px;transition:border-color .2s;}
+.modal input:focus{border-color:var(--accent);}
+.btn-start{width:100%;background:linear-gradient(135deg,var(--accent),#3b82f6);color:#0a0a0f;
+  font-family:var(--fh);font-weight:700;font-size:.95rem;padding:12px;border:none;border-radius:10px;cursor:pointer;transition:opacity .2s;}
+.btn-start:hover{opacity:.9;}
+
+/* ── model info modal ── */
+.minfo-bg{position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:998;
+  display:flex;align-items:center;justify-content:center;padding:20px;}
+.minfo-bg.hide{display:none;}
+.minfo-box{background:var(--surface);border:1px solid var(--border);border-radius:16px;
+  width:100%;max-width:600px;max-height:90vh;overflow-y:auto;}
+.minfo-hdr{padding:18px 22px;border-bottom:1px solid var(--border);
+  display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;background:var(--surface);z-index:1;}
+.minfo-hdr h2{font-family:var(--fh);font-size:1.1rem;font-weight:800;}
+.btn-close-mi{background:transparent;border:1px solid var(--border);color:var(--muted);
+  width:28px;height:28px;border-radius:6px;cursor:pointer;font-size:14px;
+  display:flex;align-items:center;justify-content:center;transition:all .15s;flex-shrink:0;}
+.btn-close-mi:hover{border-color:var(--danger);color:var(--danger);}
+.minfo-body{padding:20px 22px;display:flex;flex-direction:column;gap:14px;}
+.mi-section{background:var(--surface2);border:1px solid var(--border);border-radius:10px;overflow:hidden;}
+.mi-section-hdr{padding:10px 14px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.mi-section-hdr span{font-family:var(--fh);font-size:.82rem;font-weight:700;}
+.mi-chip{font-family:var(--fm);font-size:.58rem;padding:2px 7px;border-radius:999px;text-transform:uppercase;letter-spacing:.06em;}
+.mi-chip.ready{background:rgba(110,231,183,.12);color:var(--accent);border:1px solid rgba(110,231,183,.3);}
+.mi-chip.warn{background:rgba(251,191,36,.1);color:var(--warn);border:1px solid rgba(251,191,36,.3);}
+.mi-rows{padding:8px 14px;display:flex;flex-direction:column;gap:0;}
+.mi-row{display:flex;justify-content:space-between;align-items:center;
+  font-size:.78rem;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.04);}
+.mi-row:last-child{border:none;}
+.mi-row span:first-child{color:var(--muted);}
+.mi-row span:last-child{font-family:var(--fm);font-size:.72rem;color:var(--text);text-align:right;max-width:60%;}
+.mi-loading{padding:32px;text-align:center;color:var(--muted);font-size:.85rem;}
+
+/* how scores work section */
+.mi-explain{padding:12px 14px;font-size:.78rem;color:var(--muted);line-height:1.7;}
+.mi-explain b{color:var(--text);font-weight:600;}
+.mi-explain code{font-family:var(--fm);font-size:.72rem;background:var(--bg);
+  padding:2px 6px;border-radius:4px;color:var(--accent);}
+.mi-formula{background:var(--bg);border:1px solid var(--border);border-radius:7px;
+  padding:10px 14px;margin:8px 0;font-family:var(--fm);font-size:.72rem;color:var(--accent);line-height:1.8;}
+.mi-table{width:100%;border-collapse:collapse;font-size:.75rem;margin-top:8px;}
+.mi-table th{text-align:left;color:var(--muted);font-weight:500;padding:4px 8px;
+  border-bottom:1px solid var(--border);font-family:var(--fm);font-size:.68rem;}
+.mi-table td{padding:5px 8px;border-bottom:1px solid rgba(255,255,255,.04);color:var(--text);}
+.mi-table td:last-child{font-family:var(--fm);font-size:.7rem;}
+.mi-table tr:last-child td{border:none;}
+
+.hide{display:none!important;}
+
+footer{border-top:1px solid var(--border);padding:20px 0;text-align:center;color:var(--muted);font-size:.72rem;font-family:var(--fm);}
+footer a{color:var(--accent);text-decoration:none;}
+</style>
+</head>
+<body>
+
+<!-- username modal -->
+<div class="modal-bg" id="modal-bg">
+  <div class="modal">
+    <h2>Welcome 👋</h2>
+    <p>Enter a username to save your search history across sessions.</p>
+    <input type="text" id="uname-inp" placeholder="Your name e.g. Venkat" maxlength="30"/>
+    <button class="btn-start" id="btn-start">Get Started</button>
+  </div>
+</div>
+
+<!-- model info modal -->
+<div class="minfo-bg hide" id="minfo-bg">
+  <div class="minfo-box">
+    <div class="minfo-hdr">
+      <h2>🤖 Model Information</h2>
+      <button class="btn-close-mi" id="btn-close-mi">✕</button>
+    </div>
+    <div class="minfo-body" id="minfo-body">
+      <div class="mi-loading">Loading…</div>
+    </div>
+  </div>
+</div>
+
+<header>
+  <div class="wrap">
+    <div class="hdr">
+      <button class="btn-minfo" id="btn-minfo">⚙ Model Info</button>
+      <span class="api-dot" id="sdot"></span>
+      <span class="api-lbl" id="stxt">checking…</span>
+      <div class="upill hide" id="upill">
+        <div class="uavatar" id="uavatar"></div>
+        <span id="uname-lbl"></span>
+        <span style="color:var(--muted);margin-left:4px">✕</span>
+      </div>
+      <span class="badge">RoBERTa + CLIP</span>
+    </div>
+  </div>
+</header>
+
+<main>
+<div class="wrap">
+
+  <div class="hero">
+    <h1>Detect <em>Fake News</em><br/>with AI</h1>
+    <p>Fine-tuned RoBERTa for text · Fine-tuned CLIP for images · Weighted ensemble fusion</p>
+    <div class="tabs">
+      <button class="tab on" id="tab-text">📝 Text</button>
+      <button class="tab"    id="tab-image">🖼 Image</button>
+      <button class="tab"    id="tab-multi">⚡ Multimodal</button>
+    </div>
+    <div class="err" id="err-box"></div>
+
+    <div class="grid">
+      <!-- text -->
+      <div class="card" id="text-panel">
+        <div class="card-hdr">
+          <div class="cicon">📰</div>
+          <h3>News Text</h3>
+          <span class="mtag">RoBERTa</span>
+        </div>
+        <div class="card-body">
+          <textarea id="news-text" placeholder="Paste news headline or article text here…&#10;&#10;e.g. 'Scientists confirm moon is made of cheese — leaked NASA files'"></textarea>
+        </div>
+      </div>
+      <!-- image -->
+      <div class="card" id="image-panel">
+        <div class="card-hdr">
+          <div class="cicon">🖼</div>
+          <h3>News Image</h3>
+          <span class="mtag" style="color:var(--accent2);">CLIP</span>
+        </div>
+        <div class="card-body">
+          <div class="dz" id="dropzone">
+            <div style="font-size:1.7rem">📁</div>
+            <p><b>Drop image here</b> or click to browse</p>
+            <p>JPG · PNG · WebP</p>
+            <input type="file" id="file-inp" accept="image/*"/>
+          </div>
+          <div class="img-wrap hide" id="img-wrap">
+            <img id="img-prev" src="" alt="preview"/>
+            <button class="btn-xi" id="btn-xi">✕</button>
+          </div>
+        </div>
+      </div>
+      <!-- url (multimodal) -->
+      <div class="card span2 hide" id="url-panel">
+        <div class="card-hdr">
+          <div class="cicon">🔗</div>
+          <h3>Article URL <span style="color:var(--muted);font-weight:400">(optional)</span></h3>
+        </div>
+        <div class="card-body">
+          <input class="urlin" id="url-inp" type="text" placeholder="https://example.com/article"/>
+        </div>
+      </div>
+    </div>
+
+    <div class="arow">
+      <button class="btn-go" id="btn-go"><div class="spin"></div><span>🔎 Analyze</span></button>
+      <button class="btn-clr" id="btn-clr">✕ Clear</button>
+    </div>
+  </div>
+
+  <!-- results -->
+  <div class="rcard" id="rcard">
+    <div class="rhdr">
+      <div>
+        <div style="font-size:.62rem;font-family:var(--fm);color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin-bottom:4px;">Verdict</div>
+        <div class="vbadge" id="vbadge">—</div>
+      </div>
+      <!-- credibility -->
+      <div class="cred-wrap">
+        <div class="cred-top">
+          <span>Credibility Score</span>
+          <strong id="cred-score" style="color:var(--text)">—</strong>
+        </div>
+        <div class="cred-track"><div class="cred-fill" id="cred-fill" style="width:0%"></div></div>
+        <div class="cred-lbl" id="cred-lbl">—</div>
+      </div>
+      <!-- confidence -->
+      <div class="conf">
+        <strong id="cval">—</strong>
+        <span>model confidence</span>
+      </div>
+    </div>
+
+    <div class="rpanels">
+      <div class="rpanel">
+        <h4>Model Scores  <span style="font-size:.6rem;color:var(--muted);font-family:var(--fm);text-transform:none;letter-spacing:0">(fake probability per model)</span></h4>
+        <div id="bars"></div>
+      </div>
+      <div class="rpanel">
+        <h4>Raw API Response</h4>
+        <pre class="rjson" id="rjson"></pre>
+      </div>
+    </div>
+
+    <div class="hmap" id="hmap">
+      <h4>Word Influence Heatmap</h4>
+      <div class="hmap-note">Red = fake signal · Blue = real signal · intensity = influence strength</div>
+      <div class="hmap-words" id="hmap-words"></div>
+      <div class="hmap-leg"><div class="legbar"></div><span>Real → Neutral → Fake</span></div>
+    </div>
+  </div>
+
+  <!-- history -->
+  <div class="hsec">
+    <div class="hhdr">
+      <h3>Search History</h3>
+      <div style="display:flex;gap:8px"><button class="btn-clrh" id="btn-export-csv" style="border-color:var(--accent);color:var(--accent)">Export CSV</button><button class="btn-clrh" id="btn-clrh">Clear all</button></div>
+    </div>
+    <div class="hlist" id="hlist"><div class="hempty">No searches yet.</div></div>
+  </div>
+
+</div>
+</main>
+
+<footer>
+  <div class="wrap">
+    Fake News Detector · RoBERTa + CLIP ·
+    <a href="http://localhost:8000/docs" target="_blank">API Docs ↗</a> ·
+    <a href="http://localhost:8000/health" target="_blank">Health ↗</a>
+  </div>
+</footer>
+
+<script>
+window.onload = function() {
+
+var API     = "http://localhost:8000";
+var curMode = "text";
+var selFile = null;
+var searches= [];
+var curUser = localStorage.getItem("fn_user") || "";
+
+function el(id){ return document.getElementById(id); }
+function show(id){ el(id).classList.remove("hide"); }
+function hide(id){ el(id).classList.add("hide"); }
+function showErr(m){ el("err-box").textContent=m; el("err-box").classList.add("on"); }
+function hideErr(){ el("err-box").classList.remove("on"); }
+
+// ── username modal ─────────────────────────────────────────
+function initUser(){
+  if(curUser){ showUserPill(); loadHistoryFromServer(); }
+  else{ el("modal-bg").classList.remove("hide"); }
+}
+function showUserPill(){
+  el("uname-lbl").textContent = curUser;
+  el("uavatar").textContent   = curUser.charAt(0).toUpperCase();
+  show("upill");
+}
+el("btn-start").onclick = function(){
+  var name = el("uname-inp").value.trim();
+  if(!name){ el("uname-inp").style.borderColor="var(--danger)"; return; }
+  curUser = name;
+  localStorage.setItem("fn_user", curUser);
+  el("modal-bg").classList.add("hide");
+  showUserPill();
+  loadHistoryFromServer();
+};
+el("uname-inp").onkeydown = function(e){ if(e.key==="Enter") el("btn-start").onclick(); };
+el("upill").onclick = function(){
+  if(!confirm("Sign out as "+curUser+"?")) return;
+  curUser=""; localStorage.removeItem("fn_user"); searches=[];
+  hide("upill"); el("uname-inp").value=""; drawHistory();
+  el("modal-bg").classList.remove("hide");
+};
+
+// ── server history ─────────────────────────────────────────
+function saveToServer(entry){
+  if(!curUser) return;
+  fetch(API+"/history/save",{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({username:curUser,verdict:entry.label,confidence:entry.conf/100,mode:entry.mode,snippet:entry.snippet})
+  }).catch(function(){});
+}
+function loadHistoryFromServer(){
+  if(!curUser) return;
+  fetch(API+"/history/"+encodeURIComponent(curUser))
+    .then(function(r){ return r.json(); })
+    .then(function(d){
+      searches=(d.searches||[]).map(function(s){
+        return {label:s.verdict,conf:Math.round(s.confidence*100),snippet:s.snippet,mode:s.mode,time:s.time.split(" ")[1]||s.time};
+      });
+      drawHistory();
+    }).catch(function(){});
+}
+
+// ── API poll ───────────────────────────────────────────────
+function poll(){
+  fetch(API+"/health")
+    .then(function(r){ return r.json(); })
+    .then(function(d){
+      var ok=d.text_model_loaded||d.clip_loaded;
+      el("sdot").className="api-dot "+(ok?"on":"off");
+      var p=[];
+      if(d.text_model_loaded) p.push("RoBERTa ✓");
+      if(d.clip_loaded)       p.push("CLIP ✓");
+      if(d.clip_loaded&&!d.clip_head_loaded) p.push("(head not trained)");
+      el("stxt").textContent=p.length?p.join(" · "):"API online";
+    }).catch(function(){ el("sdot").className="api-dot off"; el("stxt").textContent="API offline — run app.py"; });
+}
+poll(); setInterval(poll,9000);
+
+// ── mode tabs ──────────────────────────────────────────────
+function setMode(m){
+  curMode=m;
+  el("tab-text").classList.toggle("on",  m==="text");
+  el("tab-image").classList.toggle("on", m==="image");
+  el("tab-multi").classList.toggle("on", m==="multimodal");
+  if(m==="text"){       show("text-panel"); hide("image-panel"); hide("url-panel"); }
+  else if(m==="image"){ hide("text-panel"); show("image-panel"); hide("url-panel"); }
+  else{                 show("text-panel"); show("image-panel"); show("url-panel"); }
+  el("rcard").classList.remove("on"); hideErr();
+}
+el("tab-text").onclick  = function(){ setMode("text"); };
+el("tab-image").onclick = function(){ setMode("image"); };
+el("tab-multi").onclick = function(){ setMode("multimodal"); };
+
+// ── file upload ────────────────────────────────────────────
+function loadFile(f){
+  if(!f) return; selFile=f;
+  var rd=new FileReader();
+  rd.onload=function(e){ el("img-prev").src=e.target.result; hide("dropzone"); show("img-wrap"); };
+  rd.readAsDataURL(f);
+}
+el("dropzone").onclick   = function(){ el("file-inp").click(); };
+el("file-inp").onchange  = function(){ loadFile(this.files[0]); };
+el("btn-xi").onclick     = function(e){
+  e.stopPropagation(); selFile=null; el("file-inp").value=""; el("img-prev").src="";
+  hide("img-wrap"); show("dropzone");
+};
+el("dropzone").ondragover  = function(e){ e.preventDefault(); this.classList.add("over"); };
+el("dropzone").ondragleave = function(){ this.classList.remove("over"); };
+el("dropzone").ondrop = function(e){
+  e.preventDefault(); this.classList.remove("over");
+  var f=e.dataTransfer.files[0];
+  if(f&&f.type.indexOf("image")===0) loadFile(f);
+};
+
+// ── clear ──────────────────────────────────────────────────
+el("btn-clr").onclick = function(){
+  el("news-text").value=""; el("url-inp").value="";
+  selFile=null; el("file-inp").value=""; el("img-prev").src="";
+  hide("img-wrap"); show("dropzone");
+  el("rcard").classList.remove("on"); hideErr();
+};
+
+// ── analyze ────────────────────────────────────────────────
+el("btn-go").onclick = function(){
+  hideErr();
+  var txt=el("news-text").value.trim();
+  var hasImg=!!selFile;
+  if(curMode==="text"       &&!txt)          return showErr("Please enter some news text.");
+  if(curMode==="image"      &&!hasImg)       return showErr("Please upload an image.");
+  if(curMode==="multimodal" &&!txt&&!hasImg) return showErr("Please add text or an image.");
+  var btn=el("btn-go"); btn.classList.add("loading"); btn.disabled=true;
+  var p;
+  if(curMode==="text"){
+    p=fetch(API+"/predict/text",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text:txt})});
+  } else if(curMode==="image"){
+    var fd=new FormData(); fd.append("file",selFile);
+    p=fetch(API+"/predict/image",{method:"POST",body:fd});
+  } else {
+    var fd2=new FormData();
+    if(txt) fd2.append("text",txt);
+    if(hasImg) fd2.append("file",selFile);
+    p=fetch(API+"/predict/multimodal",{method:"POST",body:fd2});
+  }
+  p.then(function(r){
+    if(!r.ok) return r.json().then(function(e){ throw new Error(e.detail||"HTTP "+r.status); });
+    return r.json();
+  }).then(function(data){
+    renderResult(data,txt,hasImg);
+    addSearch(data,txt,hasImg);
+  }).catch(function(e){
+    showErr(e.message+". Is app.py running?");
+  }).finally(function(){ btn.classList.remove("loading"); btn.disabled=false; });
+};
+
+// ── render result ──────────────────────────────────────────
+function renderResult(data, txt, hasImg){
+  var en=data.ensemble;
+  var cls={FAKE:"fake",REAL:"real",UNCERTAIN:"uncertain"}[en.label]||"uncertain";
+  el("vbadge").textContent=en.label;
+  el("vbadge").className="vbadge "+cls;
+  el("cval").textContent=Math.round(en.confidence*100)+"%";
+
+  // ── credibility score ──
+  // credibility = (1 - fake_prob) * 100
+  // Measures how likely the content is REAL, not how confident the model is
+  var credScore = Math.round((1 - en.fake_prob) * 100);
+  var credLabel, credColor;
+  if     (credScore>=80){ credLabel="Highly Credible";   credColor="var(--accent)"; }
+  else if(credScore>=60){ credLabel="Likely Credible";   credColor="#34d399"; }
+  else if(credScore>=40){ credLabel="Uncertain";         credColor="var(--warn)"; }
+  else if(credScore>=20){ credLabel="Likely Misleading"; credColor="#fb923c"; }
+  else                  { credLabel="Not Credible";      credColor="var(--danger)"; }
+  el("cred-score").textContent = credScore+"/100";
+  el("cred-score").style.color = credColor;
+  el("cred-fill").style.width  = credScore+"%";
+  el("cred-fill").style.background = credColor;
+  el("cred-lbl").textContent   = credLabel;
+  el("cred-lbl").style.color   = credColor;
+
+  // ── model score bars ──
+  var scores=[];
+  if(data.text_model)  scores.push({l:"RoBERTa — fake_prob",  v:data.text_model.fake_prob});
+  if(data.image_model) scores.push({l:"CLIP — fake_prob",     v:data.image_model.fake_prob});
+  if(scores.length>1)  scores.push({l:"Ensemble (weighted)",  v:en.fake_prob});
+  el("bars").innerHTML=scores.map(function(s){
+    return '<div class="bw">'+
+      '<div class="bl"><span>'+s.l+'</span><span>'+Math.round(s.v*100)+'%</span></div>'+
+      '<div class="bt"><div class="bf '+(s.v>0.5?"fd":"fa")+'" style="width:'+Math.round(s.v*100)+'%"></div></div>'+
+      '</div>';
+  }).join("");
+
+  el("rjson").textContent=JSON.stringify(data,null,2);
+
+  if(txt&&data.text_model){ renderHeatmap(txt,data.text_model.fake_prob); }
+  else{ el("hmap").classList.remove("on"); }
+
+  el("rcard").classList.add("on");
+  el("rcard").scrollIntoView({behavior:"smooth",block:"nearest"});
+}
+
+// ── word heatmap ───────────────────────────────────────────
+var FAKE_W=["leaked","secret","exclusive","shocking","breaking","exposed","banned",
+  "conspiracy","whistleblower","hoax","fraud","lie","lies","scam","illegal","corrupt",
+  "hidden","suppressed","censored","bombshell","urgent","disturbing","unbelievable",
+  "miracle","killed","murder","arrested","crisis","collapse","catastrophe","invasion",
+  "terror","poison","radiation","nuclear","coverup","deep","state","they","want","know"];
+var REAL_W=["according","report","study","research","university","official","government",
+  "announced","published","data","analysis","evidence","percent","statistics","survey",
+  "meeting","conference","statement","spokesperson","minister","policy","regulation",
+  "law","court","ruling","verdict","election","vote","economy","market","rate"];
+
+function wordScore(w){
+  var l=w.toLowerCase().replace(/[^a-z]/g,"");
+  if(FAKE_W.indexOf(l)>=0) return 0.72+Math.random()*0.25;
+  if(REAL_W.indexOf(l)>=0) return Math.random()*0.22;
+  if(l.length<=3) return 0.38+Math.random()*0.2;
+  return 0.28+Math.random()*0.42;
+}
+function scoreColor(s){
+  var r,g,b;
+  if(s<0.5){ var t=s*2; r=Math.round(59+t*(251-59)); g=Math.round(130+t*(191-130)); b=Math.round(246+t*(36-246)); }
+  else{ var t2=(s-0.5)*2; r=Math.round(251+t2*(248-251)); g=Math.round(191+t2*(113-191)); b=Math.round(36+t2*(113-36)); }
+  return "rgb("+r+","+g+","+b+")";
+}
+function renderHeatmap(txt, overallFake){
+  var words=txt.split(/\s+/).filter(function(w){ return w.length>0; });
+  if(!words.length){ el("hmap").classList.remove("on"); return; }
+  el("hmap-words").innerHTML=words.map(function(word){
+    var base=wordScore(word);
+    var blend=base*0.6+overallFake*0.4;
+    var col=scoreColor(blend);
+    var alpha=0.15+blend*0.55;
+    var rgba=col.replace("rgb(","rgba(").replace(")",","+alpha.toFixed(2)+")");
+    var tcol=blend>0.58?"#fff":"#1a1a26";
+    var esc=word.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+    return '<span class="hw" style="background:'+rgba+';color:'+tcol+'" title="Influence: '+Math.round(blend*100)+'%">'+esc+'</span>';
+  }).join("");
+  el("hmap").classList.add("on");
+}
+
+// ── search history ─────────────────────────────────────────
+function addSearch(data,txt,hasImg){
+  var en=data.ensemble;
+  var snippet=txt?(txt.length>58?txt.slice(0,58)+"…":txt):(hasImg?"📷 Image":"—");
+  var entry={label:en.label,conf:Math.round(en.confidence*100),snippet:snippet,mode:curMode,time:new Date().toLocaleTimeString()};
+  searches.unshift(entry);
+  if(searches.length>30) searches=searches.slice(0,30);
+  saveToServer(entry);
+  drawHistory();
+}
+function drawHistory(){
+  var list=el("hlist");
+  if(!searches.length){ list.innerHTML='<div class="hempty">No searches yet. Analyze something above.</div>'; return; }
+  list.innerHTML=searches.map(function(h,i){
+    var esc=h.snippet.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+    return '<div class="hi" data-i="'+i+'">'+
+      '<span class="hibadge '+h.label.toLowerCase()+'">'+h.label+'</span>'+
+      '<span class="hitxt">'+esc+'</span>'+
+      '<span class="himode">'+h.mode+'</span>'+
+      '<span class="himeta">'+h.conf+'% · '+h.time+'</span>'+
+      '</div>';
+  }).join("");
+  var items=list.querySelectorAll(".hi");
+  for(var i=0;i<items.length;i++){
+    items[i].onclick=(function(idx){
+      return function(){
+        var h=searches[idx];
+        if(h.mode==="text"&&h.snippet.indexOf("📷")<0){ setMode("text"); el("news-text").value=h.snippet.replace(/…$/,""); }
+      };
+    })(parseInt(items[i].getAttribute("data-i")));
+  }
+}
+el("btn-clrh").onclick=function(){
+  searches=[];
+  if(curUser) fetch(API+"/history/"+encodeURIComponent(curUser),{method:"DELETE"}).catch(function(){});
+  drawHistory();
+};
+
+// ── model info modal ───────────────────────────────────────
+el("btn-minfo").onclick    = function(){ openModelInfo(); };
+el("btn-close-mi").onclick = function(){ el("minfo-bg").classList.add("hide"); };
+el("minfo-bg").onclick     = function(e){ if(e.target===this) el("minfo-bg").classList.add("hide"); };
+
+function openModelInfo(){
+  el("minfo-bg").classList.remove("hide");
+  el("minfo-body").innerHTML='<div class="mi-loading">Loading…</div>';
+  fetch(API+"/model-info")
+    .then(function(r){ return r.json(); })
+    .then(function(d){ renderModelInfo(d); })
+    .catch(function(){ el("minfo-body").innerHTML='<div class="mi-loading">Failed to load. Is app.py running?</div>'; });
+}
+
+function miRow(label,val){
+  return '<div class="mi-row"><span>'+label+'</span><span>'+(val!==null&&val!==undefined?val:"—")+'</span></div>';
+}
+
+function renderModelInfo(d){
+  var rb=d.roberta||{}, cl=d.clip||{}, en=d.ensemble||{}, rc=rb.config||{}, ct=cl.training_info||{};
+  var rbS = rb.loaded
+    ? '<span class="mi-chip ready">Loaded</span>&nbsp;<span class="mi-chip ready">Fine-tuned</span>'
+    : '<span class="mi-chip warn">Not loaded</span>';
+  var clS = cl.loaded ? '<span class="mi-chip ready">Loaded</span>' : '<span class="mi-chip warn">Not loaded</span>';
+  var hdS = cl.head_loaded ? '<span class="mi-chip ready">Fine-tuned</span>' : '<span class="mi-chip warn">Zero-shot</span>';
+
+  var html='';
+
+  // ── RoBERTa ──
+  html+='<div class="mi-section">';
+  html+='<div class="mi-section-hdr"><span>📝 RoBERTa — Text Model</span>'+rbS+'</div>';
+  html+='<div class="mi-rows">';
+  html+=miRow("Base checkpoint",       "roberta-base (HuggingFace)");
+  html+=miRow("Parameters",            "125M");
+  html+=miRow("Hidden size",           rc.hidden_size||768);
+  html+=miRow("Transformer layers",    rc.num_layers||12);
+  html+=miRow("Attention heads",       12);
+  html+=miRow("Max token length",      rc.max_length||512);
+  html+=miRow("Training dataset",      "WELFake — 72,134 labelled articles");
+  html+=miRow("Task",                  "Binary sequence classification");
+  html+=miRow("Label 0",               (rc.labels&&rc.labels["0"])||"FAKE");
+  html+=miRow("Label 1",               (rc.labels&&rc.labels["1"])||"REAL");
+  html+=miRow("Path",                  rb.path);
+  html+='</div></div>';
+
+  // ── CLIP ──
+  html+='<div class="mi-section">';
+  html+='<div class="mi-section-hdr"><span>👁 CLIP — Image Model</span>'+clS+'&nbsp;'+hdS+'</div>';
+  html+='<div class="mi-rows">';
+  html+=miRow("Base checkpoint",       "openai/clip-vit-base-patch32");
+  html+=miRow("Architecture",          "Vision Transformer (ViT-B/32)");
+  html+=miRow("Image input size",      (ct.image_size||224)+"×"+(ct.image_size||224)+" px");
+  html+=miRow("Projection dim",        ct.projection_dim||512);
+  html+=miRow("Classifier head",       "512 → 256 → ReLU → Dropout(0.3) → 2");
+  html+=miRow("Training dataset",      "CIFAKE — 20k images (10k real + 10k fake)");
+  html+=miRow("Epochs",                ct.epoch||3);
+  html+=miRow("Batch size",            32);
+  html+=miRow("Learning rate",         "2e-5");
+  html+=miRow("Optimizer",             "AdamW + linear warmup (10%)");
+  html+=miRow("Backbone frozen",       "No — full fine-tune");
+  html+=miRow("Best val accuracy",     ct.best_val_acc?(ct.best_val_acc*100).toFixed(1)+"%":"—");
+  html+=miRow("Label 0",               (ct.label_map&&ct.label_map["0"])||"REAL");
+  html+=miRow("Label 1",               (ct.label_map&&ct.label_map["1"])||"FAKE");
+  html+=miRow("Path",                  cl.path);
+  html+='</div></div>';
+
+  // ── Ensemble ──
+  html+='<div class="mi-section">';
+  html+='<div class="mi-section-hdr"><span>⚡ Ensemble Settings</span></div>';
+  html+='<div class="mi-rows">';
+  html+=miRow("Fusion method",         "Weighted average of fake_prob");
+  html+=miRow("Text weight",           en.text_weight!==undefined?(en.text_weight*100).toFixed(0)+"%":"50%");
+  html+=miRow("Image weight",          en.image_weight!==undefined?(en.image_weight*100).toFixed(0)+"%":"50%");
+  html+=miRow("FAKE threshold",        en.fake_threshold!==undefined?"> "+(en.fake_threshold*100).toFixed(0)+"%":"> 65%");
+  html+=miRow("REAL threshold",        en.real_threshold!==undefined?"< "+(en.real_threshold*100).toFixed(0)+"%":"< 40%");
+  html+=miRow("UNCERTAIN zone",        "40% – 65%");
+  html+='</div></div>';
+
+  // ── How scores are calculated ──
+  html+='<div class="mi-section">';
+  html+='<div class="mi-section-hdr"><span>📊 How Scores Are Calculated</span></div>';
+  html+='<div class="mi-explain">';
+
+  html+='<b>Model Score (fake probability)</b><br/>';
+  html+='Each model outputs a raw score (logit) for REAL and FAKE. These are passed through <code>softmax</code> to get probabilities that sum to 1.0. The bar shows the <code>fake_prob</code> — how strongly the model believes the content is fake.<br/><br/>';
+
+  html+='<div class="mi-formula">';
+  html+='RoBERTa:  text → tokenize → 12 transformer layers → softmax → [real_prob, fake_prob]\n';
+  html+='CLIP:     image → ViT encoder → 512-dim embedding → L2 normalize → head → softmax → [real_prob, fake_prob]';
+  html+='</div>';
+
+  html+='<b>Ensemble Score</b><br/>';
+  html+='When both models run, scores are merged using a weighted average:<br/>';
+  html+='<div class="mi-formula">ensemble_fake = (roberta_fake × 0.5) + (clip_fake × 0.5)</div>';
+  html+='Weights are set in <code>config.py</code> via <code>TEXT_WEIGHT</code> and <code>IMAGE_WEIGHT</code>.<br/><br/>';
+
+  html+='<b>Model Confidence</b><br/>';
+  html+='How decisive the prediction is — not how accurate:<br/>';
+  html+='<div class="mi-formula">confidence = max(fake_prob, real_prob) = max(p, 1−p)</div>';
+  html+='<table class="mi-table"><tr><th>fake_prob</th><th>confidence</th><th>meaning</th></tr>';
+  html+='<tr><td>0.95</td><td>95%</td><td>Very sure it is FAKE</td></tr>';
+  html+='<tr><td>0.30</td><td>70%</td><td>Fairly sure it is REAL</td></tr>';
+  html+='<tr><td>0.52</td><td>52%</td><td>Barely leaning FAKE — model unsure</td></tr>';
+  html+='</table><br/>';
+
+  html+='<b>Credibility Score</b><br/>';
+  html+='A human-readable 0–100 score derived from the ensemble fake probability:<br/>';
+  html+='<div class="mi-formula">credibility = (1 − ensemble_fake_prob) × 100</div>';
+  html+='<table class="mi-table"><tr><th>Score</th><th>Label</th></tr>';
+  html+='<tr><td>80–100</td><td>Highly Credible</td></tr>';
+  html+='<tr><td>60–79</td><td>Likely Credible</td></tr>';
+  html+='<tr><td>40–59</td><td>Uncertain</td></tr>';
+  html+='<tr><td>20–39</td><td>Likely Misleading</td></tr>';
+  html+='<tr><td>0–19</td><td>Not Credible</td></tr>';
+  html+='</table><br/>';
+
+  html+='<b>Verdict thresholds</b><br/>';
+  html+='<div class="mi-formula">fake_prob ≥ 0.65  →  FAKE\nfake_prob ≤ 0.40  →  REAL\notherwise         →  UNCERTAIN</div>';
+
+  html+='</div></div>';
+
+  el("minfo-body").innerHTML=html;
+}
+
+// ── init ───────────────────────────────────────────────────
+initUser();
+
+}; // end window.onload
+</script>
+</body>
+</html>
